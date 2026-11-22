@@ -34,6 +34,18 @@ class PelangganController extends Controller
             $query->where('status', $request->status);
         }
 
+        if ($request->filled('jenis_pelanggan')) {
+            if ($request->jenis_pelanggan === '1') {
+                $query->where('jenis_pelanggan', '1');
+            } else {
+                $query->where(function ($q) {
+                    $q->whereNull('jenis_pelanggan')
+                        ->orWhere('jenis_pelanggan', '0')
+                        ->orWhere('jenis_pelanggan', '!=', '1');
+                });
+            }
+        }
+
         if ($request->filled('kode_sales')) {
             $query->where('kode_sales', $request->kode_sales);
         }
@@ -430,6 +442,18 @@ class PelangganController extends Controller
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
+        }
+
+        if ($request->filled('jenis_pelanggan')) {
+            if ($request->jenis_pelanggan === '1') {
+                $query->where('jenis_pelanggan', '1');
+            } else {
+                $query->where(function ($q) {
+                    $q->whereNull('jenis_pelanggan')
+                        ->orWhere('jenis_pelanggan', '0')
+                        ->orWhere('jenis_pelanggan', '!=', '1');
+                });
+            }
         }
 
         if ($request->filled('kode_sales')) {

@@ -56,14 +56,14 @@
 
                 {{-- Search & Filter Row --}}
                 <div class="row g-2 align-items-center mb-4">
-                    <div class="col-md-3 col-sm-6">
+                    <div class="col-lg-2 col-md-4 col-sm-6">
                         <div class="input-group input-group-sm">
                             <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
                             <input type="text" name="search" class="form-control"
                                 placeholder="Cari pelanggan..." value="{{ request('search') }}">
                         </div>
                     </div>
-                    <div class="col-md-2 col-sm-6">
+                    <div class="col-lg-2 col-md-4 col-sm-6">
                         <select name="kode_wilayah" class="form-select form-select-sm">
                             <option value="">Wilayah</option>
                             @foreach ($wilayahs as $w)
@@ -74,7 +74,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2 col-sm-6">
+                    <div class="col-lg-2 col-md-4 col-sm-6">
                         <select name="sub_wilayah" class="form-select form-select-sm">
                             <option value="">Sub Wilayah</option>
                             @foreach ($subWilayahs as $sw)
@@ -85,7 +85,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2 col-sm-6">
+                    <div class="col-lg-2 col-md-4 col-sm-6">
                         <select name="kode_sales" class="form-select form-select-sm">
                             <option value="">Sales</option>
                             @foreach ($salesmen as $s)
@@ -96,18 +96,25 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-1 col-sm-6">
+                    <div class="col-lg-2 col-md-4 col-sm-6">
+                        <select name="jenis_pelanggan" class="form-select form-select-sm">
+                            <option value="">Tipe (Semua)</option>
+                            <option value="1" {{ request('jenis_pelanggan') === '1' ? 'selected' : '' }}>⭐ Khusus</option>
+                            <option value="0" {{ request('jenis_pelanggan') === '0' ? 'selected' : '' }}>Reguler</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-1 col-md-4 col-sm-6">
                         <select name="status" class="form-select form-select-sm">
                             <option value="">Status</option>
                             <option value="1" {{ request('status') === '1' ? 'selected' : '' }}>Aktif</option>
                             <option value="0" {{ request('status') === '0' ? 'selected' : '' }}>Non-Aktif</option>
                         </select>
                     </div>
-                    <div class="col-md-2 col-sm-12 d-flex gap-2">
-                        <button type="submit" class="btn btn-primary btn-sm flex-fill">
-                            <i class="fa-solid fa-filter me-1"></i> Filter
+                    <div class="col-lg-1 col-md-4 col-sm-12 d-flex gap-1">
+                        <button type="submit" class="btn btn-primary btn-sm flex-fill" title="Filter">
+                            <i class="fa-solid fa-filter me-1"></i>
                         </button>
-                        @if (request()->hasAny(['approve', 'search', 'kode_wilayah', 'sub_wilayah', 'status', 'kode_sales']))
+                        @if (request()->hasAny(['approve', 'search', 'kode_wilayah', 'sub_wilayah', 'status', 'kode_sales', 'jenis_pelanggan']))
                             <a href="{{ route('pelanggan.index') }}" class="btn btn-outline-secondary btn-sm" title="Reset Filter">
                                 <i class="fa-solid fa-rotate-left"></i>
                             </a>
