@@ -484,75 +484,106 @@ class LaporanKeuanganController extends Controller
 
             $invoiceIds = $invoices->pluck('no_faktur')->toArray();
 
-            // Pre-aggregate payments for these specific invoices up to $tanggal
-            $cashPayments = DB::table('penjualan_pembayaran')
-                ->select('no_faktur', DB::raw('SUM(jumlah) as total'))
-                ->where('status', 'disetujui')
-                ->where('jenis_bayar', '!=', 'Retur')
-                ->where('tanggal', '<=', $tanggal)
-                ->whereIn('no_faktur', $invoiceIds)
-                ->groupBy('no_faktur')
-                ->pluck('total', 'no_faktur')
-                ->toArray();
+            if (!empty($invoiceIds)) {
+                $useWhereIn = count($invoiceIds) <= 2000;
 
-            $returPayments = DB::table('penjualan_pembayaran')
-                ->select('no_faktur', DB::raw('SUM(jumlah) as total'))
-                ->where('status', 'disetujui')
-                ->where('jenis_bayar', 'Retur')
-                ->where('tanggal', '<=', $tanggal)
-                ->whereIn('no_faktur', $invoiceIds)
-                ->groupBy('no_faktur')
-                ->pluck('total', 'no_faktur')
-                ->toArray();
+                // Pre-aggregate payments for these invoices up to $tanggal
+                $pembayaranQuery = DB::table('penjualan_pembayaran')
+                    ->select(
+                        'no_faktur',
+                        DB::raw("SUM(CASE WHEN jenis_bayar != 'Retur' THEN jumlah ELSE 0 END) as cash_total"),
+                        DB::raw("SUM(CASE WHEN jenis_bayar = 'Retur' THEN jumlah ELSE 0 END) as retur_total")
+                    )
+                    ->where('status', 'disetujui')
+                    ->where('tanggal', '<=', $tanggal);
+                if ($useWhereIn) {
+                    $pembayaranQuery->whereIn('no_faktur', $invoiceIds);
+                }
+                $cashPayments = [];
+                $returPayments = [];
+                foreach ($pembayaranQuery->groupBy('no_faktur')->get() as $row) {
+                    $cashPayments[$row->no_faktur] = (float) $row->cash_total;
+                    $returPayments[$row->no_faktur] = (float) $row->retur_total;
+                }
 
-            $transferPayments = DB::table('penjualan_pembayaran_transfer')
-                ->select('no_faktur', DB::raw('SUM(jumlah) as total'))
-                ->where('status', 'disetujui')
-                ->where('tanggal', '<=', $tanggal)
-                ->whereIn('no_faktur', $invoiceIds)
-                ->groupBy('no_faktur')
-                ->pluck('total', 'no_faktur')
-                ->toArray();
+                $transferQuery = DB::table('penjualan_pembayaran_transfer')
+                    ->select('no_faktur', DB::raw('SUM(jumlah) as total'))
+                    ->where('status', 'disetujui')
+                    ->where('tanggal', '<=', $tanggal);
+                if ($useWhereIn) {
+                    $transferQuery->whereIn('no_faktur', $invoiceIds);
+                }
+                $transferPayments = $transferQuery
+                    ->groupBy('no_faktur')
+                    ->pluck('total', 'no_faktur')
+                    ->toArray();
 
-            $giroPayments = DB::table('penjualan_pembayaran_giro')
-                ->select('no_faktur', DB::raw('SUM(jumlah) as total'))
-                ->where('status', 'disetujui')
-                ->where('tanggal', '<=', $tanggal)
-                ->whereIn('no_faktur', $invoiceIds)
-                ->groupBy('no_faktur')
-                ->pluck('total', 'no_faktur')
-                ->toArray();
+                $giroQuery = DB::table('penjualan_pembayaran_giro')
+                    ->select('no_faktur', DB::raw('SUM(jumlah) as total'))
+                    ->where('status', 'disetujui')
+                    ->where('tanggal', '<=', $tanggal);
+                if ($useWhereIn) {
+                    $giroQuery->whereIn('no_faktur', $invoiceIds);
+                }
+                $giroPayments = $giroQuery
+                    ->groupBy('no_faktur')
+                    ->pluck('total', 'no_faktur')
+                    ->toArray();
 
-            // Pre-aggregate potong-faktur returns (linked to invoices via no_faktur)
-            $potongFakturReturs = DB::table('retur_penjualan')
-                ->select('no_faktur', DB::raw('SUM(total) as total'))
-                ->where('tanggal', '<=', $tanggal)
-                ->whereIn('no_faktur', $invoiceIds)
-                ->groupBy('no_faktur')
-                ->pluck('total', 'no_faktur')
-                ->toArray();
+                // Pre-aggregate potong-faktur returns (linked to invoices via no_faktur)
+                $returQuery = DB::table('retur_penjualan')
+                    ->select('no_faktur', DB::raw('SUM(total) as total'))
+                    ->where('tanggal', '<=', $tanggal);
+                if ($useWhereIn) {
+                    $returQuery->whereIn('no_faktur', $invoiceIds);
+                }
+                $potongFakturReturs = $returQuery
+                    ->groupBy('no_faktur')
+                    ->pluck('total', 'no_faktur')
+                    ->toArray();
 
-            $details = DB::table('penjualan_detail as pd')
-                ->join('barang as b', 'pd.kode_barang', '=', 'b.kode_barang')
-                ->leftJoin('supplier as s', 'b.kode_supplier', '=', 's.kode_supplier')
-                ->whereIn('pd.no_faktur', $invoiceIds)
-                ->select('pd.no_faktur', 'b.merk', 's.nama_supplier')
-                ->get()
-                ->groupBy('no_faktur');
+                $unpaidEntries = [];
+                $unpaidInvoiceIds = [];
 
-            foreach ($invoices as $inv) {
-                $cashPaid = $cashPayments[$inv->no_faktur] ?? 0;
-                $transferPaid = $transferPayments[$inv->no_faktur] ?? 0;
-                $giroPaid = $giroPayments[$inv->no_faktur] ?? 0;
-                $returPaid = $returPayments[$inv->no_faktur] ?? 0;
-                $pfRetur = $potongFakturReturs[$inv->no_faktur] ?? 0;
+                foreach ($invoices as $inv) {
+                    $cashPaid = $cashPayments[$inv->no_faktur] ?? 0;
+                    $transferPaid = $transferPayments[$inv->no_faktur] ?? 0;
+                    $giroPaid = $giroPayments[$inv->no_faktur] ?? 0;
+                    $returPaid = $returPayments[$inv->no_faktur] ?? 0;
+                    $pfRetur = $potongFakturReturs[$inv->no_faktur] ?? 0;
 
-                $paid = $cashPaid + $transferPaid + $giroPaid;
-                $sisa = (float)($inv->grand_total - $paid - $returPaid - $pfRetur);
-                $sisa_piutang = abs($sisa) < 1 ? 0.0 : $sisa;
+                    $paid = $cashPaid + $transferPaid + $giroPaid;
+                    $sisa = (float)($inv->grand_total - $paid - $returPaid - $pfRetur);
+                    $sisa_piutang = abs($sisa) < 1 ? 0.0 : $sisa;
 
-                if ($sisa_piutang >= 1) {
-                    $invDetails = $details->get($inv->no_faktur) ?? collect();
+                    if ($sisa_piutang >= 1) {
+                        $unpaidInvoiceIds[] = $inv->no_faktur;
+                        $unpaidEntries[] = [
+                            'inv' => $inv,
+                            'paid' => $paid,
+                            'total_retur' => $returPaid + $pfRetur,
+                            'sisa_piutang' => $sisa_piutang,
+                        ];
+                    }
+                }
+
+                // Fetch merk & supplier only for unpaid invoices, chunked to avoid MySQL 1390 placeholder limit
+                $detailsByFaktur = [];
+                foreach (array_chunk($unpaidInvoiceIds, 2000) as $chunk) {
+                    $chunkDetails = DB::table('penjualan_detail as pd')
+                        ->join('barang as b', 'pd.kode_barang', '=', 'b.kode_barang')
+                        ->leftJoin('supplier as s', 'b.kode_supplier', '=', 's.kode_supplier')
+                        ->whereIn('pd.no_faktur', $chunk)
+                        ->select('pd.no_faktur', 'b.merk', 's.nama_supplier')
+                        ->get();
+                    foreach ($chunkDetails as $d) {
+                        $detailsByFaktur[$d->no_faktur][] = $d;
+                    }
+                }
+
+                foreach ($unpaidEntries as $entry) {
+                    $inv = $entry['inv'];
+                    $invDetails = collect($detailsByFaktur[$inv->no_faktur] ?? []);
                     $merkStr = $invDetails->pluck('merk')->unique()->filter()->implode(', ') ?: '-';
                     $supplierStr = $invDetails->pluck('nama_supplier')->unique()->filter()->implode(', ') ?: '-';
 
@@ -562,9 +593,9 @@ class LaporanKeuanganController extends Controller
                         'pelanggan' => $inv->pelanggan,
                         'sales' => $inv->sales,
                         'grand_total' => $inv->grand_total,
-                        'total_bayar' => $paid,
-                        'total_retur' => $returPaid + $pfRetur,
-                        'sisa_piutang' => $sisa_piutang,
+                        'total_bayar' => $entry['paid'],
+                        'total_retur' => $entry['total_retur'],
+                        'sisa_piutang' => $entry['sisa_piutang'],
                         'merk' => $merkStr,
                         'nama_supplier' => $supplierStr,
                     ]);
