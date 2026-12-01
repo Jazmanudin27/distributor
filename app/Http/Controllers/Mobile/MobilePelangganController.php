@@ -42,21 +42,6 @@ class MobilePelangganController extends Controller
             'foto_ktp'         => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
         ]);
 
-        // Auto-generate kode_pelanggan: PLG{y}{5-digit-sequence}
-        $prefix = 'PLG' . date('y');
-        
-        // Find the maximum sequence number for this prefix
-        $last = Pelanggan::where('kode_pelanggan', 'like', $prefix . '%')
-            ->orderBy('kode_pelanggan', 'desc')
-            ->first();
-
-        $nextNum = 1;
-        if ($last) {
-            $lastNum = intval(substr($last->kode_pelanggan, 5));
-            $nextNum = $lastNum + 1;
-        }
-        $kodePelanggan = $prefix . str_pad($nextNum, 5, '0', STR_PAD_LEFT);
-
         // Process file uploads
         $fotoPath = null;
         if ($request->hasFile('foto')) {
@@ -83,27 +68,56 @@ class MobilePelangganController extends Controller
         $user = Auth::user();
         $isCanvas = (bool)($user->is_kanvas ?? false);
 
-        Pelanggan::create([
-            'kode_pelanggan'   => $kodePelanggan,
-            'nama_pelanggan'   => $request->nama_pelanggan,
-            'alamat_pelanggan' => $request->alamat_pelanggan,
-            'alamat_toko'      => $request->alamat_toko ?? $request->alamat_pelanggan,
-            'tanggal_register' => now()->toDateString(),
-            'no_hp_pelanggan'  => $request->no_hp_pelanggan,
-            'metode_bayar'     => $request->metode_bayar,
-            'limit_pelanggan'  => 200000, // Default to 200 rb limit
-            'ljt'              => 30, // Default to 30 days LJT
-            'latitude'         => $request->filled('latitude') ? $request->latitude : null,
-            'longitude'        => $request->filled('longitude') ? $request->longitude : null,
-            'foto'             => $fotoPath,
-            'foto_ktp'         => $fotoKtpPath,
-            'kode_wilayah'     => $request->kode_wilayah,
-            'sub_wilayah'      => $request->sub_wilayah,
-            'status'           => 1, // Status active
-            'approve'          => $isCanvas ? 1 : 0, // Auto-approved if sales canvas
-            'kode_sales'       => $isCanvas ? $user->nik : null, // Set sales code for canvas sales
-            'jenis_pelanggan'  => $isCanvas ? '1' : '0', // Unlimited limit for canvas sales, regular by default
-        ]);
+        // Auto-generate kode_pelanggan: PLG{y}{5-digit-sequence} safely (numeric MAX + collision retry)
+        $prefix = 'PLG' . date('y');
+        $prefixLen = strlen($prefix);
+        $maxAttempts = 5;
+
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $maxNum = DB::table('pelanggan')
+                ->where('kode_pelanggan', 'REGEXP', '^' . $prefix . '[0-9]+$')
+                ->selectRaw('MAX(CAST(SUBSTRING(kode_pelanggan, ?) AS UNSIGNED)) as max_num', [$prefixLen + 1])
+                ->value('max_num');
+
+            $nextNum = $maxNum ? ((int) $maxNum + 1) : 1;
+            $kodePelanggan = $prefix . str_pad($nextNum, 5, '0', STR_PAD_LEFT);
+
+            while (Pelanggan::where('kode_pelanggan', $kodePelanggan)->exists()) {
+                $nextNum++;
+                $kodePelanggan = $prefix . str_pad($nextNum, 5, '0', STR_PAD_LEFT);
+            }
+
+            try {
+                Pelanggan::create([
+                    'kode_pelanggan'   => $kodePelanggan,
+                    'nama_pelanggan'   => $request->nama_pelanggan,
+                    'alamat_pelanggan' => $request->alamat_pelanggan,
+                    'alamat_toko'      => $request->alamat_toko ?? $request->alamat_pelanggan,
+                    'tanggal_register' => now()->toDateString(),
+                    'no_hp_pelanggan'  => $request->no_hp_pelanggan,
+                    'metode_bayar'     => $request->metode_bayar,
+                    'limit_pelanggan'  => 200000, // Default to 200 rb limit
+                    'ljt'              => 30, // Default to 30 days LJT
+                    'latitude'         => $request->filled('latitude') ? $request->latitude : null,
+                    'longitude'        => $request->filled('longitude') ? $request->longitude : null,
+                    'foto'             => $fotoPath,
+                    'foto_ktp'         => $fotoKtpPath,
+                    'kode_wilayah'     => $request->kode_wilayah,
+                    'sub_wilayah'      => $request->sub_wilayah,
+                    'status'           => 1, // Status active
+                    'approve'          => $isCanvas ? 1 : 0, // Auto-approved if sales canvas
+                    'kode_sales'       => $isCanvas ? $user->nik : null, // Set sales code for canvas sales
+                    'jenis_pelanggan'  => $isCanvas ? '1' : '0', // Unlimited limit for canvas sales, regular by default
+                ]);
+                break;
+            } catch (\Illuminate\Database\QueryException $e) {
+                $errorCode = $e->errorInfo[1] ?? null;
+                if ($errorCode == 1062 && $attempt < $maxAttempts) {
+                    continue;
+                }
+                throw $e;
+            }
+        }
 
         $message = $isCanvas 
             ? 'Pelanggan baru berhasil didaftarkan dan siap dikunjungi.'

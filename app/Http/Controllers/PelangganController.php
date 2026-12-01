@@ -79,7 +79,7 @@ class PelangganController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'kode_pelanggan' => 'required',
+            'kode_pelanggan' => 'required|unique:pelanggan,kode_pelanggan',
             'nama_pelanggan' => 'required',
             'alamat_pelanggan' => 'required',
             'alamat_toko' => 'nullable|string|max:150',
