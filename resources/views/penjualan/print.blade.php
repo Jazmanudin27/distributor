@@ -178,18 +178,8 @@
                 </div>
                 <div class="header-address">SIRNAGALIH INDIHIANG</div>
                 <div class="header-address">TASIKMALAYA</div>
-                @php
-                    $kodePelangganClean = strtoupper(
-                        str_replace(['-', ' '], '', $item->kode_pelanggan ?? ($item->pelanggan->kode_pelanggan ?? '')),
-                    );
-                @endphp
-                @if (in_array($kodePelangganClean, ['PLG2600423', 'PLG2600565', 'PLG2600394']))
-                    <div class="header-address">Rek: CIMB NIAGA A.N CV MITRA JAYA ABADI PERSADA</div>
-                    <div class="header-address">800190458700</div>
-                @else
-                    <div class="header-address">Rek: CIMB NIAGA A.N NANDANG PRISTIWANTO</div>
-                    <div class="header-address">800184933300</div>
-                @endif
+                <div class="header-address">Rek: CIMB NIAGA A.N CV MITRA JAYA ABADI PERSADA</div>
+                <div class="header-address">800190458700</div>
             </td>
             <td style="width: 40%; font-size: 14px;">
                 <table class="info-table">

@@ -37,17 +37,30 @@
                             </select>
                         </div>
                         <div class="mb-3">
+                            <label class="form-label fw-semibold text-secondary mb-1">Merk</label>
+                            <select name="merk" class="form-select form-select-sm select2-init">
+                                <option value="">-- Semua Merk --</option>
+                                @foreach ($merks as $m)
+                                    <option value="{{ $m->nama_merk }}">
+                                        {{ $m->nama_merk }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="mb-3">
                             <label class="form-label fw-semibold text-secondary mb-1">Jenis Laporan</label>
-                            <select name="jenis_laporan" class="form-select form-select-sm">
+                            <select name="jenis_laporan" id="jenis_laporan" class="form-select form-select-sm">
                                 <option value="rekap">Rekap (Per Invoice)</option>
+                                <option value="rekap_merk">Rekap (Per Faktur &amp; Merk)</option>
                                 <option value="detail">Detail (Per Barang)</option>
                             </select>
                         </div>
-                        <div class="mb-4">
+                        <div class="mb-4" id="group_by_wrapper">
                             <label class="form-label fw-semibold text-secondary mb-1">Pengelompokan</label>
-                            <select name="group_by_supplier" class="form-select form-select-sm">
+                            <select name="group_by_supplier" id="group_by_supplier" class="form-select form-select-sm">
                                 <option value="0">Kronologis (Default)</option>
                                 <option value="1">Per Supplier</option>
+                                <option value="2" id="opt_group_merk" disabled>Per Merk</option>
                             </select>
                         </div>
                         <div class="row g-2">
@@ -80,6 +93,21 @@
                 theme: 'bootstrap-5',
                 width: '100%'
             });
+
+            function syncGroupByOptions() {
+                const jenis = $('#jenis_laporan').val();
+                if (jenis === 'detail' || jenis === 'rekap_merk') {
+                    $('#opt_group_merk').prop('disabled', false);
+                } else {
+                    $('#opt_group_merk').prop('disabled', true);
+                    if ($('#group_by_supplier').val() === '2') {
+                        $('#group_by_supplier').val('0');
+                    }
+                }
+            }
+
+            $('#jenis_laporan').on('change', syncGroupByOptions);
+            syncGroupByOptions();
         });
     </script>
 @endpush

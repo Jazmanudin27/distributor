@@ -74,22 +74,30 @@ class MobileDashboardController extends Controller
             } elseif ($kategoriSales === 'non_canvas') {
                 $achievedSalesQuery->where(function ($q) {
                     $q->whereHas('sales', function ($sq) {
-                        $sq->where('is_kanvas', 0);
+                        $sq->where(function ($k) {
+                            $k->where('is_kanvas', 0)->orWhereNull('is_kanvas');
+                        });
                     })->orWhereNull('kode_sales');
                 });
                 $todaySalesQuery->where(function ($q) {
                     $q->whereHas('sales', function ($sq) {
-                        $sq->where('is_kanvas', 0);
+                        $sq->where(function ($k) {
+                            $k->where('is_kanvas', 0)->orWhereNull('is_kanvas');
+                        });
                     })->orWhereNull('kode_sales');
                 });
                 $todayVisitsQuery->where(function ($q) {
                     $q->whereHas('sales', function ($sq) {
-                        $sq->where('is_kanvas', 0);
+                        $sq->where(function ($k) {
+                            $k->where('is_kanvas', 0)->orWhereNull('is_kanvas');
+                        });
                     })->orWhereNull('kode_sales');
                 });
                 $recentOrdersQuery->where(function ($q) {
                     $q->whereHas('sales', function ($sq) {
-                        $sq->where('is_kanvas', 0);
+                        $sq->where(function ($k) {
+                            $k->where('is_kanvas', 0)->orWhereNull('is_kanvas');
+                        });
                     })->orWhereNull('kode_sales');
                 });
             }

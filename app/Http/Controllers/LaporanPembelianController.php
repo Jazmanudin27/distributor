@@ -8,6 +8,7 @@ use App\Models\PembelianDetail;
 use App\Models\ReturPembelian;
 use App\Models\ReturPembelianDetail;
 use App\Models\Supplier;
+use App\Models\Merk;
 use Illuminate\Support\Facades\DB;
 
 class LaporanPembelianController extends Controller
@@ -17,10 +18,12 @@ class LaporanPembelianController extends Controller
         $this->authorizeReport('pembelian');
 
         $suppliers = Supplier::orderBy('nama_supplier', 'asc')->get();
+        $merks = Merk::orderBy('nama_merk', 'asc')->get();
         
         $tanggal_mulai = $request->input('tanggal_mulai', date('Y-m-01'));
         $tanggal_akhir = $request->input('tanggal_akhir', date('Y-m-d'));
         $kode_supplier = $request->input('kode_supplier');
+        $merk = $request->input('merk');
         $jenis_laporan = $request->input('jenis_laporan', 'rekap');
         $group_by_supplier = $request->input('group_by_supplier', '0');
 
@@ -42,19 +45,24 @@ class LaporanPembelianController extends Controller
                 if ($kode_supplier) {
                     $query->where('kode_supplier', $kode_supplier);
                 }
+                if ($merk) {
+                    $query->whereHas('details.barang', function ($q) use ($merk) {
+                        $q->where('merk', $merk);
+                    });
+                }
 
                 $rawItems = $query->orderBy('tanggal', 'asc')->orderBy('no_faktur', 'asc')->get();
 
                 // Compute payments & returs
                 $invoiceIds = $rawItems->pluck('no_faktur')->toArray();
 
-                $returs = DB::table('retur_pembelian')
+                $returs = !empty($invoiceIds) ? DB::table('retur_pembelian')
                     ->select('no_faktur', DB::raw('SUM(total) as total'))
                     ->whereIn('no_faktur', $invoiceIds)
                     ->where('jenis_retur', 'PF')
                     ->groupBy('no_faktur')
                     ->pluck('total', 'no_faktur')
-                    ->toArray();
+                    ->toArray() : [];
 
                 foreach ($rawItems as $invoice) {
                     $bruto = (float)$invoice->details->sum('total');
@@ -74,6 +82,59 @@ class LaporanPembelianController extends Controller
                 } else {
                     $items = $rawItems;
                 }
+            } elseif ($jenis_laporan === 'rekap_merk') {
+                $query = DB::table('pembelian_detail as pd')
+                    ->join('pembelian as p', 'pd.no_faktur', '=', 'p.no_faktur')
+                    ->leftJoin('supplier as s', 'p.kode_supplier', '=', 's.kode_supplier')
+                    ->leftJoin('barang as b', 'pd.kode_barang', '=', 'b.kode_barang');
+
+                if ($tanggal_mulai) {
+                    $query->where('p.tanggal', '>=', $tanggal_mulai);
+                }
+                if ($tanggal_akhir) {
+                    $query->where('p.tanggal', '<=', $tanggal_akhir);
+                }
+                if ($kode_supplier) {
+                    $query->where('p.kode_supplier', $kode_supplier);
+                }
+                if ($merk) {
+                    $query->where('b.merk', $merk);
+                }
+
+                $rawItems = $query
+                    ->select(
+                        'p.no_faktur',
+                        'p.tanggal',
+                        'p.jatuh_tempo',
+                        'p.no_po',
+                        'p.kode_supplier',
+                        's.nama_supplier',
+                        DB::raw("COALESCE(NULLIF(TRIM(b.merk), ''), 'Tanpa Merk') as merk"),
+                        DB::raw('SUM(pd.subtotal) as total_subtotal'),
+                        DB::raw('SUM(pd.diskon) as total_diskon'),
+                        DB::raw('SUM(pd.total) as total_pembelian')
+                    )
+                    ->groupBy(
+                        'p.no_faktur',
+                        'p.tanggal',
+                        'p.jatuh_tempo',
+                        'p.no_po',
+                        'p.kode_supplier',
+                        's.nama_supplier',
+                        DB::raw("COALESCE(NULLIF(TRIM(b.merk), ''), 'Tanpa Merk')")
+                    )
+                    ->orderBy('p.tanggal', 'asc')
+                    ->orderBy('p.no_faktur', 'asc')
+                    ->orderBy('merk', 'asc')
+                    ->get();
+
+                if ($group_by_supplier === '1') {
+                    $items = $rawItems->groupBy('kode_supplier');
+                } elseif ($group_by_supplier === '2') {
+                    $items = $rawItems->groupBy('merk')->sortKeys();
+                } else {
+                    $items = $rawItems;
+                }
             } else {
                 // detail
                 $query = PembelianDetail::with(['pembelian.supplier', 'barang', 'barangSatuan'])
@@ -89,6 +150,12 @@ class LaporanPembelianController extends Controller
                         }
                     });
 
+                if ($merk) {
+                    $query->whereHas('barang', function ($q) use ($merk) {
+                        $q->where('merk', $merk);
+                    });
+                }
+
                 $query->join('pembelian', 'pembelian_detail.no_faktur', '=', 'pembelian.no_faktur')
                       ->orderBy('pembelian.tanggal', 'asc')
                       ->orderBy('pembelian.no_faktur', 'asc')
@@ -98,6 +165,11 @@ class LaporanPembelianController extends Controller
                     $items = $query->get()->groupBy(function($item) {
                         return $item->pembelian->kode_supplier;
                     });
+                } elseif ($group_by_supplier === '2') {
+                    $items = $query->get()->groupBy(function($item) {
+                        $m = trim($item->barang->merk ?? '');
+                        return $m !== '' ? $m : 'Tanpa Merk';
+                    })->sortKeys();
                 } else {
                     $items = $query->get();
                 }
@@ -109,8 +181,8 @@ class LaporanPembelianController extends Controller
         if ($isExcel) {
             $filename = 'laporan_pembelian_' . date('Ymd_His') . '.xls';
             return response(view($view, compact(
-                'suppliers', 'items', 'tanggal_mulai', 'tanggal_akhir', 
-                'kode_supplier', 'jenis_laporan', 'group_by_supplier', 'isExcel'
+                'suppliers', 'merks', 'items', 'tanggal_mulai', 'tanggal_akhir', 
+                'kode_supplier', 'merk', 'jenis_laporan', 'group_by_supplier', 'isExcel'
             )))
             ->header('Content-Type', 'application/vnd-ms-excel')
             ->header('Content-Disposition', 'attachment; filename="' . $filename . '"')
@@ -119,8 +191,8 @@ class LaporanPembelianController extends Controller
         }
 
         return view($view, compact(
-            'suppliers', 'items', 'tanggal_mulai', 'tanggal_akhir', 
-            'kode_supplier', 'jenis_laporan', 'group_by_supplier'
+            'suppliers', 'merks', 'items', 'tanggal_mulai', 'tanggal_akhir', 
+            'kode_supplier', 'merk', 'jenis_laporan', 'group_by_supplier'
         ));
     }
 

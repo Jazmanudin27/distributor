@@ -55,6 +55,9 @@
                 @endphp
                 <div class="small">Supplier: {{ $supplierName }}</div>
             @endif
+            @if(!empty($merk))
+                <div class="small">Merk: {{ $merk }}</div>
+            @endif
             <div class="small text-muted">Tanggal Cetak: {{ date('d/m/Y H:i:s') }}</div>
             <hr>
         </div>
@@ -212,6 +215,133 @@
                         </tr>
                     </tfoot>
                 </table>
+            @elseif ($jenis_laporan === 'rekap_merk')
+                {{-- REKAP PER FAKTUR & MERK --}}
+                <table class="table table-sm align-middle w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th width="40" class="text-center">No</th>
+                            <th>No Faktur</th>
+                            <th>Tanggal</th>
+                            <th>Jatuh Tempo</th>
+                            <th>Supplier</th>
+                            <th>PO</th>
+                            <th>Merk</th>
+                            <th class="text-end">Bruto</th>
+                            <th class="text-end">Diskon Item</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @php
+                            $num = 1;
+                            $totSubtotalMerk = 0;
+                            $totDiskonMerk = 0;
+                            $totPembelianMerk = 0;
+                        @endphp
+
+                        @if ($group_by_supplier === '1')
+                            @foreach ($items as $supplierCode => $group)
+                                @php
+                                    $supplierName = $group->first()->nama_supplier ?? $supplierCode;
+                                    $subSubtotal = $group->sum('total_subtotal');
+                                    $subDiskon = $group->sum('total_diskon');
+                                    $subTotal = $group->sum('total_pembelian');
+
+                                    $totSubtotalMerk += $subSubtotal;
+                                    $totDiskonMerk += $subDiskon;
+                                    $totPembelianMerk += $subTotal;
+                                @endphp
+                                <tr class="fw-bold bg-light">
+                                    <td colspan="10">SUPPLIER: {{ $supplierName }} ({{ $supplierCode }})</td>
+                                </tr>
+                                @foreach ($group as $row)
+                                    <tr>
+                                        <td class="text-center">{{ $num++ }}</td>
+                                        <td>{{ $row->no_faktur }}</td>
+                                        <td>{{ \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') }}</td>
+                                        <td>{{ $row->jatuh_tempo ? \Carbon\Carbon::parse($row->jatuh_tempo)->format('d-m-Y') : '-' }}</td>
+                                        <td>{{ $row->nama_supplier ?? '-' }}</td>
+                                        <td>{{ $row->no_po ?? '-' }}</td>
+                                        <td class="fw-semibold">{{ $row->merk }}</td>
+                                        <td class="text-end">{{ number_format($row->total_subtotal, 0, ',', '.') }}</td>
+                                        <td class="text-end">{{ number_format($row->total_diskon, 0, ',', '.') }}</td>
+                                        <td class="text-end fw-bold">{{ number_format($row->total_pembelian, 0, ',', '.') }}</td>
+                                    </tr>
+                                @endforeach
+                                <tr class="fw-bold bg-light-subtle">
+                                    <td colspan="7" class="text-end">Subtotal {{ $supplierName }}:</td>
+                                    <td class="text-end">{{ number_format($subSubtotal, 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format($subDiskon, 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format($subTotal, 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        @elseif ($group_by_supplier === '2')
+                            @foreach ($items as $merkName => $group)
+                                @php
+                                    $subSubtotal = $group->sum('total_subtotal');
+                                    $subDiskon = $group->sum('total_diskon');
+                                    $subTotal = $group->sum('total_pembelian');
+
+                                    $totSubtotalMerk += $subSubtotal;
+                                    $totDiskonMerk += $subDiskon;
+                                    $totPembelianMerk += $subTotal;
+                                @endphp
+                                <tr class="fw-bold bg-light">
+                                    <td colspan="10">MERK: {{ $merkName }}</td>
+                                </tr>
+                                @foreach ($group as $row)
+                                    <tr>
+                                        <td class="text-center">{{ $num++ }}</td>
+                                        <td>{{ $row->no_faktur }}</td>
+                                        <td>{{ \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') }}</td>
+                                        <td>{{ $row->jatuh_tempo ? \Carbon\Carbon::parse($row->jatuh_tempo)->format('d-m-Y') : '-' }}</td>
+                                        <td>{{ $row->nama_supplier ?? '-' }}</td>
+                                        <td>{{ $row->no_po ?? '-' }}</td>
+                                        <td class="fw-semibold">{{ $row->merk }}</td>
+                                        <td class="text-end">{{ number_format($row->total_subtotal, 0, ',', '.') }}</td>
+                                        <td class="text-end">{{ number_format($row->total_diskon, 0, ',', '.') }}</td>
+                                        <td class="text-end fw-bold">{{ number_format($row->total_pembelian, 0, ',', '.') }}</td>
+                                    </tr>
+                                @endforeach
+                                <tr class="fw-bold bg-light-subtle">
+                                    <td colspan="7" class="text-end">Subtotal {{ $merkName }}:</td>
+                                    <td class="text-end">{{ number_format($subSubtotal, 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format($subDiskon, 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format($subTotal, 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        @else
+                            @foreach ($items as $row)
+                                @php
+                                    $totSubtotalMerk += $row->total_subtotal;
+                                    $totDiskonMerk += $row->total_diskon;
+                                    $totPembelianMerk += $row->total_pembelian;
+                                @endphp
+                                <tr>
+                                    <td class="text-center">{{ $num++ }}</td>
+                                    <td>{{ $row->no_faktur }}</td>
+                                    <td>{{ \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') }}</td>
+                                    <td>{{ $row->jatuh_tempo ? \Carbon\Carbon::parse($row->jatuh_tempo)->format('d-m-Y') : '-' }}</td>
+                                    <td>{{ $row->nama_supplier ?? '-' }}</td>
+                                    <td>{{ $row->no_po ?? '-' }}</td>
+                                    <td class="fw-semibold">{{ $row->merk }}</td>
+                                    <td class="text-end">{{ number_format($row->total_subtotal, 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format($row->total_diskon, 0, ',', '.') }}</td>
+                                    <td class="text-end fw-bold">{{ number_format($row->total_pembelian, 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        @endif
+                    </tbody>
+                    <tfoot class="fw-bold">
+                        <tr class="table-light">
+                            <td colspan="7" class="text-end">TOTAL KESELURUHAN:</td>
+                            <td class="text-end">{{ number_format($totSubtotalMerk, 0, ',', '.') }}</td>
+                            <td class="text-end">{{ number_format($totDiskonMerk, 0, ',', '.') }}</td>
+                            <td class="text-end">{{ number_format($totPembelianMerk, 0, ',', '.') }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
             @else
                 {{-- DETAIL TABLES --}}
                 <table class="table table-sm align-middle w-100">
@@ -223,6 +353,7 @@
                             <th>Supplier</th>
                             <th>Kode Barang</th>
                             <th>Nama Barang</th>
+                            <th>Merk</th>
                             <th class="text-end">Qty</th>
                             <th>Satuan</th>
                             <th class="text-end">Harga Satuan</th>
@@ -251,7 +382,7 @@
                                     $totGrandDetail += $subTotal;
                                 @endphp
                                 <tr class="fw-bold bg-light">
-                                    <td colspan="11">SUPPLIER: {{ $supplierName }} ({{ $supplierCode }})</td>
+                                    <td colspan="12">SUPPLIER: {{ $supplierName }} ({{ $supplierCode }})</td>
                                 </tr>
                                 @foreach ($group as $detail)
                                     <tr>
@@ -261,6 +392,7 @@
                                         <td>{{ $detail->pembelian->supplier->nama_supplier ?? '-' }}</td>
                                         <td>{{ $detail->kode_barang }}</td>
                                         <td>{{ $detail->barang->nama_barang ?? '-' }}</td>
+                                        <td>{{ $detail->barang->merk ?: '-' }}</td>
                                         <td class="text-end">{{ number_format($detail->qty, 2, ',', '.') }}</td>
                                         <td>{{ $detail->satuan }}</td>
                                         <td class="text-end">{{ number_format($detail->harga, 0, ',', '.') }}</td>
@@ -269,7 +401,44 @@
                                     </tr>
                                 @endforeach
                                 <tr class="fw-bold bg-light-subtle">
-                                    <td colspan="8" class="text-end">Subtotal {{ $supplierName }}:</td>
+                                    <td colspan="9" class="text-end">Subtotal {{ $supplierName }}:</td>
+                                    <td class="text-end">{{ number_format($subSubtotal, 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format($subDiskon, 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ number_format($subTotal, 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        @elseif ($group_by_supplier === '2')
+                            @foreach ($items as $merkName => $group)
+                                @php
+                                    $subSubtotal = $group->sum('subtotal');
+                                    $subDiskon = $group->sum('diskon');
+                                    $subTotal = $group->sum('total');
+
+                                    $totSubtotal += $subSubtotal;
+                                    $totDiskon += $subDiskon;
+                                    $totGrandDetail += $subTotal;
+                                @endphp
+                                <tr class="fw-bold bg-light">
+                                    <td colspan="12">MERK: {{ $merkName }}</td>
+                                </tr>
+                                @foreach ($group as $detail)
+                                    <tr>
+                                        <td class="text-center">{{ $num++ }}</td>
+                                        <td>{{ $detail->no_faktur }}</td>
+                                        <td>{{ \Carbon\Carbon::parse($detail->pembelian->tanggal)->format('d-m-Y') }}</td>
+                                        <td>{{ $detail->pembelian->supplier->nama_supplier ?? '-' }}</td>
+                                        <td>{{ $detail->kode_barang }}</td>
+                                        <td>{{ $detail->barang->nama_barang ?? '-' }}</td>
+                                        <td>{{ $detail->barang->merk ?: '-' }}</td>
+                                        <td class="text-end">{{ number_format($detail->qty, 2, ',', '.') }}</td>
+                                        <td>{{ $detail->satuan }}</td>
+                                        <td class="text-end">{{ number_format($detail->harga, 0, ',', '.') }}</td>
+                                        <td class="text-end">{{ number_format($detail->diskon, 0, ',', '.') }}</td>
+                                        <td class="text-end fw-bold">{{ number_format($detail->total, 0, ',', '.') }}</td>
+                                    </tr>
+                                @endforeach
+                                <tr class="fw-bold bg-light-subtle">
+                                    <td colspan="9" class="text-end">Subtotal {{ $merkName }}:</td>
                                     <td class="text-end">{{ number_format($subSubtotal, 0, ',', '.') }}</td>
                                     <td class="text-end">{{ number_format($subDiskon, 0, ',', '.') }}</td>
                                     <td class="text-end">{{ number_format($subTotal, 0, ',', '.') }}</td>
@@ -289,6 +458,7 @@
                                     <td>{{ $detail->pembelian->supplier->nama_supplier ?? '-' }}</td>
                                     <td>{{ $detail->kode_barang }}</td>
                                     <td>{{ $detail->barang->nama_barang ?? '-' }}</td>
+                                    <td>{{ $detail->barang->merk ?: '-' }}</td>
                                     <td class="text-end">{{ number_format($detail->qty, 2, ',', '.') }}</td>
                                     <td>{{ $detail->satuan }}</td>
                                     <td class="text-end">{{ number_format($detail->harga, 0, ',', '.') }}</td>
@@ -300,7 +470,7 @@
                     </tbody>
                     <tfoot class="fw-bold">
                         <tr class="table-light">
-                            <td colspan="8" class="text-end">TOTAL KESELURUHAN:</td>
+                            <td colspan="9" class="text-end">TOTAL KESELURUHAN:</td>
                             <td class="text-end">{{ number_format($totSubtotal, 0, ',', '.') }}</td>
                             <td class="text-end">{{ number_format($totDiskon, 0, ',', '.') }}</td>
                             <td class="text-end">{{ number_format($totGrandDetail, 0, ',', '.') }}</td>

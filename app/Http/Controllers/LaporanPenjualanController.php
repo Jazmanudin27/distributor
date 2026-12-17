@@ -54,14 +54,11 @@ class LaporanPenjualanController extends Controller
 
         if ($isPrintOrExcel) {
             if ($jenis_laporan === 'rekap') {
-                $query = Penjualan::with(['pelanggan.wilayah', 'sales', 'user'])
-                    ->where(function($q) use ($status_faktur) {
-                        if ($status_faktur === 'aktif') {
-                            $q->where('batal', 0);
-                        } elseif ($status_faktur === 'batal') {
-                            $q->where('batal', 1);
-                        }
-                    });
+                $query = Penjualan::with(['pelanggan.wilayah', 'sales', 'user']);
+
+                if ($status_faktur === 'batal') {
+                    $query->where('batal', 1);
+                }
                 
                 if ($tanggal_mulai) $query->where('tanggal', '>=', $tanggal_mulai);
                 if ($tanggal_akhir) $query->where('tanggal', '<=', $tanggal_akhir);

@@ -121,6 +121,9 @@
                         <th class="text-end"
                             style="border: 1px solid #000; text-align: right; background-color: #f2f2f2; font-weight: bold; padding: 4px 6px;">
                             Grand Total</th>
+                        <th class="text-center"
+                            style="border: 1px solid #000; text-align: center; background-color: #f2f2f2; font-weight: bold; padding: 4px 6px;">
+                            Status</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -129,36 +132,53 @@
                         $totTotal = 0;
                         $totDiskon = 0;
                         $totGrand = 0;
+                        $totBatalGrand = 0;
+                        $batalCount = 0;
                     @endphp
                     @foreach ($items as $invoice)
                         @php
-                            $totTotal += $invoice->total;
-                            $totDiskon += $invoice->diskon;
-                            $totGrand += $invoice->grand_total;
+                            $isBatal = (int) ($invoice->batal ?? 0) === 1;
+                            if ($isBatal) {
+                                $batalCount++;
+                                $totBatalGrand += $invoice->grand_total;
+                                if (($status_faktur ?? '') === 'batal') {
+                                    $totTotal += $invoice->total;
+                                    $totDiskon += $invoice->diskon;
+                                    $totGrand += $invoice->grand_total;
+                                }
+                            } else {
+                                $totTotal += $invoice->total;
+                                $totDiskon += $invoice->diskon;
+                                $totGrand += $invoice->grand_total;
+                            }
+                            $rowStyle = $isBatal ? 'background-color: #ffe5e5; color: #b00020;' : '';
                         @endphp
-                        <tr>
+                        <tr style="{{ $rowStyle }}">
                             <td class="text-center"
-                                style="border: 1px solid #000; text-align: center; padding: 4px 6px;">
+                                style="border: 1px solid #000; text-align: center; padding: 4px 6px; {{ $rowStyle }}">
                                 {{ $num++ }}</td>
-                            <td style="border: 1px solid #000; padding: 4px 6px; mso-number-format: '\@';">
+                            <td style="border: 1px solid #000; padding: 4px 6px; mso-number-format: '\@'; {{ $rowStyle }}">
                                 {{ $invoice->no_faktur }}</td>
-                            <td style="border: 1px solid #000; padding: 4px 6px;">
+                            <td style="border: 1px solid #000; padding: 4px 6px; {{ $rowStyle }}">
                                 {{ \Carbon\Carbon::parse($invoice->tanggal)->format('d-m-Y') }}</td>
-                            <td style="border: 1px solid #000; padding: 4px 6px;">
+                            <td style="border: 1px solid #000; padding: 4px 6px; {{ $rowStyle }}">
                                 {{ $invoice->pelanggan->nama_pelanggan ?? '-' }}</td>
-                            <td style="border: 1px solid #000; padding: 4px 6px;">
+                            <td style="border: 1px solid #000; padding: 4px 6px; {{ $rowStyle }}">
                                 {{ $invoice->pelanggan->wilayah->nama_wilayah ?? '-' }}</td>
-                            <td style="border: 1px solid #000; padding: 4px 6px;">
+                            <td style="border: 1px solid #000; padding: 4px 6px; {{ $rowStyle }}">
                                 {{ $invoice->sales->name ?? '-' }}</td>
                             <td class="text-end"
-                                style="border: 1px solid #000; text-align: right; padding: 4px 6px; mso-number-format: '#,##0';">
+                                style="border: 1px solid #000; text-align: right; padding: 4px 6px; mso-number-format: '#,##0'; {{ $rowStyle }}">
                                 {{ $numFmt($invoice->total) }}</td>
                             <td class="text-end"
-                                style="border: 1px solid #000; text-align: right; padding: 4px 6px; mso-number-format: '#,##0';">
+                                style="border: 1px solid #000; text-align: right; padding: 4px 6px; mso-number-format: '#,##0'; {{ $rowStyle }}">
                                 {{ $numFmt($invoice->diskon) }}</td>
                             <td class="text-end fw-bold"
-                                style="border: 1px solid #000; text-align: right; font-weight: bold; padding: 4px 6px; mso-number-format: '#,##0';">
+                                style="border: 1px solid #000; text-align: right; font-weight: bold; padding: 4px 6px; mso-number-format: '#,##0'; {{ $rowStyle }}">
                                 {{ $numFmt($invoice->grand_total) }}</td>
+                            <td class="text-center fw-bold"
+                                style="border: 1px solid #000; text-align: center; font-weight: bold; padding: 4px 6px; {{ $rowStyle }}">
+                                {{ $isBatal ? 'BATAL' : 'Aktif' }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -166,7 +186,7 @@
                     <tr class="table-light">
                         <td colspan="6" class="text-end"
                             style="border: 1px solid #000; text-align: right; font-weight: bold; background-color: #f2f2f2; padding: 4px 6px;">
-                            TOTAL KESELURUHAN:</td>
+                            {{ ($status_faktur ?? '') === 'batal' ? 'TOTAL FAKTUR BATAL:' : 'TOTAL KESELURUHAN (AKTIF):' }}</td>
                         <td class="text-end"
                             style="border: 1px solid #000; text-align: right; font-weight: bold; background-color: #f2f2f2; padding: 4px 6px; mso-number-format: '#,##0';">
                             {{ $numFmt($totTotal) }}</td>
@@ -176,7 +196,23 @@
                         <td class="text-end"
                             style="border: 1px solid #000; text-align: right; font-weight: bold; background-color: #f2f2f2; padding: 4px 6px; mso-number-format: '#,##0';">
                             {{ $numFmt($totGrand) }}</td>
+                        <td class="text-center"
+                            style="border: 1px solid #000; text-align: center; font-weight: bold; background-color: #f2f2f2; padding: 4px 6px;">
+                            -</td>
                     </tr>
+                    @if ($batalCount > 0 && ($status_faktur ?? '') !== 'batal')
+                        <tr style="background-color: #ffe5e5; color: #b00020;">
+                            <td colspan="8" class="text-end"
+                                style="border: 1px solid #000; text-align: right; font-weight: bold; background-color: #ffe5e5; color: #b00020; padding: 4px 6px;">
+                                TOTAL FAKTUR BATAL ({{ $batalCount }} Faktur - tidak masuk total aktif):</td>
+                            <td class="text-end"
+                                style="border: 1px solid #000; text-align: right; font-weight: bold; background-color: #ffe5e5; color: #b00020; padding: 4px 6px; mso-number-format: '#,##0';">
+                                {{ $numFmt($totBatalGrand) }}</td>
+                            <td class="text-center"
+                                style="border: 1px solid #000; text-align: center; font-weight: bold; background-color: #ffe5e5; color: #b00020; padding: 4px 6px;">
+                                BATAL</td>
+                        </tr>
+                    @endif
                 </tfoot>
             </table>
         @endif
