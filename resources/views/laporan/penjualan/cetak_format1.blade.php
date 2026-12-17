@@ -124,6 +124,9 @@
                         <th class="text-center"
                             style="border: 1px solid #000; text-align: center; background-color: #f2f2f2; font-weight: bold; padding: 4px 6px;">
                             Status</th>
+                        <th
+                            style="border: 1px solid #000; background-color: #f2f2f2; font-weight: bold; padding: 4px 6px;">
+                            Alasan Batal</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -179,6 +182,8 @@
                             <td class="text-center fw-bold"
                                 style="border: 1px solid #000; text-align: center; font-weight: bold; padding: 4px 6px; {{ $rowStyle }}">
                                 {{ $isBatal ? 'BATAL' : 'Aktif' }}</td>
+                            <td style="border: 1px solid #000; padding: 4px 6px; {{ $rowStyle }}">
+                                {{ $isBatal ? ($invoice->alasan_batal ?: '-') : '-' }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -199,6 +204,9 @@
                         <td class="text-center"
                             style="border: 1px solid #000; text-align: center; font-weight: bold; background-color: #f2f2f2; padding: 4px 6px;">
                             -</td>
+                        <td class="text-center"
+                            style="border: 1px solid #000; text-align: center; font-weight: bold; background-color: #f2f2f2; padding: 4px 6px;">
+                            -</td>
                     </tr>
                     @if ($batalCount > 0 && ($status_faktur ?? '') !== 'batal')
                         <tr style="background-color: #ffe5e5; color: #b00020;">
@@ -211,6 +219,9 @@
                             <td class="text-center"
                                 style="border: 1px solid #000; text-align: center; font-weight: bold; background-color: #ffe5e5; color: #b00020; padding: 4px 6px;">
                                 BATAL</td>
+                            <td class="text-center"
+                                style="border: 1px solid #000; text-align: center; font-weight: bold; background-color: #ffe5e5; color: #b00020; padding: 4px 6px;">
+                                -</td>
                         </tr>
                     @endif
                 </tfoot>
