@@ -96,34 +96,34 @@
         @else
             <table>
                 <tr>
-                    <td colspan="15" style="font-size: 14px; font-weight: bold; text-align: center;">LAPORAN
+                    <td colspan="18" style="font-size: 14px; font-weight: bold; text-align: center;">LAPORAN
                         PEMBAYARAN PIUTANG</td>
                 </tr>
                 <tr>
-                    <td colspan="15" style="text-align: center;">Periode Pembayaran:
+                    <td colspan="18" style="text-align: center;">Periode Pembayaran:
                         {{ \Carbon\Carbon::parse($tanggal_mulai)->format('d/m/Y') }} s/d
                         {{ \Carbon\Carbon::parse($tanggal_akhir)->format('d/m/Y') }}</td>
                 </tr>
                 @if ($kode_sales)
                     @php $salesName = $salesmen->firstWhere('nik', $kode_sales)->name ?? $kode_sales; @endphp
                     <tr>
-                        <td colspan="15" style="text-align: center;">Salesman: {{ $salesName }}</td>
+                        <td colspan="18" style="text-align: center;">Salesman: {{ $salesName }}</td>
                     </tr>
                 @endif
                 @if ($kode_pelanggan)
                     @php $pelangganName = $pelanggans->firstWhere('kode_pelanggan', $kode_pelanggan)->nama_pelanggan ?? $kode_pelanggan; @endphp
                     <tr>
-                        <td colspan="15" style="text-align: center;">Pelanggan: {{ $pelangganName }}</td>
+                        <td colspan="18" style="text-align: center;">Pelanggan: {{ $pelangganName }}</td>
                     </tr>
                 @endif
                 @if (isset($kode_supplier) && $kode_supplier)
                     @php $supplierName = $suppliers->firstWhere('kode_supplier', $kode_supplier)->nama_supplier ?? $kode_supplier; @endphp
                     <tr>
-                        <td colspan="15" style="text-align: center;">Supplier: {{ $supplierName }}</td>
+                        <td colspan="18" style="text-align: center;">Supplier: {{ $supplierName }}</td>
                     </tr>
                 @endif
                 <tr>
-                    <td colspan="15" style="text-align: center; color: #666;">Tanggal Cetak: {{ date('d/m/Y H:i:s') }}
+                    <td colspan="18" style="text-align: center; color: #666;">Tanggal Cetak: {{ date('d/m/Y H:i:s') }}
                     </td>
                 </tr>
                 <tr></tr>
@@ -190,6 +190,9 @@
                         <th
                             style="border: 1px solid #000; padding: 6px; text-align: center; background-color: #0d6efd; color: #ffffff;">
                             Status</th>
+                        <th
+                            style="border: 1px solid #000; padding: 6px; text-align: left; background-color: #0d6efd; color: #ffffff;">
+                            Input Oleh</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -252,6 +255,8 @@
                                     <span class="status-belum-lunas">Belum Lunas</span>
                                 @endif
                             </td>
+                            <td style="border: 1px solid #000; padding: 4px; text-align: left;">
+                                {{ $item->input_by ?? '-' }}</td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -278,6 +283,7 @@
                         <td class="num-format"
                             style="border: 1px solid #000; padding: 6px; text-align: right; font-weight: bold;">
                             {{ number_format($totSisaBayar, 0, ',', '.') }}</td>
+                        <td style="border: 1px solid #000; padding: 6px;"></td>
                         <td style="border: 1px solid #000; padding: 6px;"></td>
                     </tr>
                 </tfoot>

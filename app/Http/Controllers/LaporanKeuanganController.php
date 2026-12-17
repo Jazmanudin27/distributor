@@ -953,6 +953,7 @@ class LaporanKeuanganController extends Controller
                     'no_faktur',
                     'kode_pelanggan',
                     'kode_sales',
+                    'id_user',
                     DB::raw("'Cash' as metode_pembayaran"),
                     'jumlah as jml_bayar'
                 ])
@@ -966,6 +967,7 @@ class LaporanKeuanganController extends Controller
                     'no_faktur',
                     'kode_pelanggan',
                     'kode_sales',
+                    'id_user',
                     DB::raw("COALESCE(jenis_bayar, 'Transfer') as metode_pembayaran"),
                     'jumlah as jml_bayar'
                 ])
@@ -979,6 +981,7 @@ class LaporanKeuanganController extends Controller
                     'no_faktur',
                     'kode_pelanggan',
                     'kode_sales',
+                    'id_user',
                     DB::raw("COALESCE(jenis_bayar, 'Giro') as metode_pembayaran"),
                     'jumlah as jml_bayar'
                 ])
@@ -1080,6 +1083,7 @@ class LaporanKeuanganController extends Controller
                     'no_faktur' => $p->no_faktur,
                     'kode_pelanggan' => $p->kode_pelanggan,
                     'kode_sales' => $p->kode_sales,
+                    'id_user' => $p->id_user,
                     'metode_pembayaran' => $p->metode_pembayaran,
                     'jml_bayar' => (float)$p->jml_bayar,
                 ]);
@@ -1091,6 +1095,7 @@ class LaporanKeuanganController extends Controller
                     'no_faktur' => $p->no_faktur,
                     'kode_pelanggan' => $p->kode_pelanggan,
                     'kode_sales' => $p->kode_sales,
+                    'id_user' => $p->id_user,
                     'metode_pembayaran' => $p->metode_pembayaran,
                     'jml_bayar' => (float)$p->jml_bayar,
                 ]);
@@ -1102,6 +1107,7 @@ class LaporanKeuanganController extends Controller
                     'no_faktur' => $p->no_faktur,
                     'kode_pelanggan' => $p->kode_pelanggan,
                     'kode_sales' => $p->kode_sales,
+                    'id_user' => $p->id_user,
                     'metode_pembayaran' => $p->metode_pembayaran,
                     'jml_bayar' => (float)$p->jml_bayar,
                 ]);
@@ -1116,6 +1122,7 @@ class LaporanKeuanganController extends Controller
                 $noFakturs = $allPayments->pluck('no_faktur')->unique()->filter()->toArray();
                 $kodePelanggans = $allPayments->pluck('kode_pelanggan')->unique()->filter()->toArray();
                 $salesniks = $allPayments->pluck('kode_sales')->unique()->filter()->toArray();
+                $inputUserIds = $allPayments->pluck('id_user')->unique()->filter()->toArray();
 
                 // Batch fetch related info
                 $penjualans = DB::table('penjualan')
@@ -1132,6 +1139,10 @@ class LaporanKeuanganController extends Controller
                     ->whereIn('nik', $salesniks)
                     ->get()
                     ->keyBy('nik');
+
+                $inputUserMap = !empty($inputUserIds) ? DB::table('users')
+                    ->whereIn('id', $inputUserIds)
+                    ->pluck('name', 'id') : collect();
 
                 $kodeWilayahs = $pelanggansMap->pluck('kode_wilayah')->unique()->filter()->toArray();
                 $wilayahMap = DB::table('wilayah')
@@ -1245,6 +1256,7 @@ class LaporanKeuanganController extends Controller
                     $item->status_lunas = $status_lunas;
                     $item->merk = $merkStr;
                     $item->nama_supplier = $supplierStr;
+                    $item->input_by = $p['id_user'] ? ($inputUserMap->get($p['id_user']) ?? '-') : '-';
 
                     $items->push($item);
                 }
