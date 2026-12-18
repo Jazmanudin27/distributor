@@ -93,6 +93,18 @@
                         </div>
 
                         <div class="mb-4">
+                            <label class="form-label fw-semibold text-secondary mb-1">Merk</label>
+                            <select name="merk" class="form-select form-select-sm select2-init">
+                                <option value="">-- Semua Merk --</option>
+                                @foreach ($merks as $m)
+                                    <option value="{{ $m->nama_merk }}" {{ request('merk') == $m->nama_merk ? 'selected' : '' }}>
+                                        {{ $m->nama_merk }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="mb-4">
                             <label class="form-label fw-semibold text-secondary mb-1">Format Laporan</label>
                             <select name="format" class="form-select form-select-sm">
                                 <option value="1" {{ request('format', $format ?? '1') == '1' ? 'selected' : '' }}>Format 1 (Tanpa Wilayah)</option>

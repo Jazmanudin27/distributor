@@ -159,6 +159,8 @@
                 }
             }
 
+            $selectedMerk = !empty($merk) ? strtoupper($merk) : 'SEMUA MERK';
+
             // Count overdue invoices relative to selected $tanggal
             $overdueCount = 0;
             $reportDate = \Carbon\Carbon::parse($tanggal);
@@ -203,7 +205,10 @@
                 <td>{{ $overdueCount }}</td>
                 <td>SUPPLIER</td>
                 <td style="text-align:center;">:</td>
-                <td colspan="4">{{ $selectedSupplier }}</td>
+                <td>{{ $selectedSupplier }}</td>
+                <td>MERK</td>
+                <td style="text-align:center;">:</td>
+                <td>{{ $selectedMerk }}</td>
             </tr>
         </table>
 

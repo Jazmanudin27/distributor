@@ -404,8 +404,10 @@ class LaporanKeuanganController extends Controller
         $sub_wilayah_id = $request->input('sub_wilayah_id');
         $kode_sales = $request->input('kode_sales');
         $kode_supplier = $request->input('kode_supplier');
+        $merk = $request->input('merk');
         $format = $request->input('format', '1');
         $suppliers = \App\Models\Supplier::orderBy('nama_supplier', 'asc')->get();
+        $merks = \App\Models\Merk::orderBy('nama_merk', 'asc')->get();
 
         // Fetch master data for dropdown filters
         $wilayahs = Wilayah::orderBy('nama_wilayah')->get();
@@ -451,6 +453,15 @@ class LaporanKeuanganController extends Controller
                         ->join('barang', 'penjualan_detail.kode_barang', '=', 'barang.kode_barang')
                         ->whereColumn('penjualan_detail.no_faktur', 'penjualan.no_faktur')
                         ->where('barang.kode_supplier', $kode_supplier);
+                });
+            }
+            if ($merk) {
+                $query->whereExists(function ($q) use ($merk) {
+                    $q->select(DB::raw(1))
+                        ->from('penjualan_detail')
+                        ->join('barang', 'penjualan_detail.kode_barang', '=', 'barang.kode_barang')
+                        ->whereColumn('penjualan_detail.no_faktur', 'penjualan.no_faktur')
+                        ->where('barang.merk', $merk);
                 });
             }
             if ($wilayah_id) {
@@ -612,7 +623,7 @@ class LaporanKeuanganController extends Controller
             'pelanggans', 'items', 'kode_pelanggan',
             'tanggal', 'wilayah_id', 'sub_wilayah_id', 'kode_sales',
             'wilayahs', 'subWilayahs', 'salesmen', 'kategoriSales',
-            'suppliers', 'kode_supplier', 'format'
+            'suppliers', 'kode_supplier', 'merks', 'merk', 'format'
         );
 
         if ($isExcel) {
